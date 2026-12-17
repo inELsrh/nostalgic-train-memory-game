@@ -655,15 +655,17 @@
       whistleOptionIds: [],
       whistleAnswerId: "whistle",
       playedSoundIds: new Set(),
+      showSoundHint: false,
 
       // 第二站：水果便當
       targetColor: null,
       fruitChoices: [],
-      scentPickedId: null,     // 氣味 1~4 選擇
+      scentTarget: null,       // 本回合要找的氣味（隨機水果/物品）
+      scentItems: [],          // 氣味 1~4 隨機排列（其中一個是正解）
       scentStaffOpen: false,   // 嗅覺工作人員說明開關
-      bentoItems: [],
-      bentoPhase: "memorize",  // memorize | recall
-      bentoTarget: null,
+      tasteItems: [],          // 食物 1~4 隨機排列（其中一個是正解）
+      tasteTarget: null,       // 本回合要找的菜色（隨機）
+      tasteStaffOpen: false,   // 味覺工作人員說明開關
 
       // 第三站：火車路線
       directionQuestion: null,
@@ -684,17 +686,17 @@
     ];
 
     const SOUND_LIBRARY = [
-      { id: "whistle", label: "火車汽笛聲", hintText: "🚂 經典火車汽笛聲" },
-      { id: "birds", label: "鳥叫聲", hintText: "🐦 清脆鳥叫聲" },
-      { id: "bell", label: "鐘聲", hintText: "🔔 老車站鐘聲" },
-      { id: "stream", label: "溪水聲", hintText: "🌊 溪水潺潺聲" }
+      { id: "whistle", label: "聲音 1", hintText: "🚂 經典火車汽笛聲" },
+      { id: "birds", label: "聲音 2", hintText: "🐦 清脆鳥叫聲" },
+      { id: "bell", label: "聲音 3", hintText: "🔔 老車站鐘聲" },
+      { id: "stream", label: "聲音 4", hintText: "🌊 溪水潺潺聲" }
     ];
 
     const ARRIVAL_SOUND_LIBRARY = [
-      { id: "broadcast", label: "下車廣播", hintText: "📢 到站廣播" },
-      { id: "birds", label: "鳥叫聲", hintText: "🐦 鳥叫聲" },
-      { id: "bell", label: "鐘聲", hintText: "🔔 老車站鐘聲" },
-      { id: "stream", label: "溪水聲", hintText: "🌊 溪水聲" }
+      { id: "broadcast", label: "聲音 1", hintText: "📢 到站廣播" },
+      { id: "birds", label: "聲音 2", hintText: "🐦 清脆鳥叫聲" },
+      { id: "bell", label: "聲音 3", hintText: "🔔 老車站鐘聲" },
+      { id: "stream", label: "聲音 4", hintText: "🌊 溪水潺潺聲" }
     ];
 
     const FRUITS = [
@@ -704,18 +706,18 @@
       { id: "orange", name: "柳丁", emoji: "🍊", color: "橘色" }
     ];
 
-    const SCENT_ITEMS = [
-      { id: "scent1", label: "氣味 1", desc: "柑橘皮／柳丁（酸甜清香）" },
-      { id: "scent2", label: "氣味 2", desc: "茶葉（淡雅茶香）" },
-      { id: "scent3", label: "氣味 3", desc: "咖啡粉或滷包（濃郁古早味）" },
-      { id: "scent4", label: "氣味 4", desc: "芭樂或薄荷葉（清爽果香／草本香）" }
+    const SCENT_POOL = [
+      { id: "apple", name: "蘋果", emoji: "🍎", hint: "清甜脆爽的果香" },
+      { id: "banana", name: "香蕉", emoji: "🍌", hint: "溫潤香甜的果香" },
+      { id: "orange", name: "柳丁／柑橘", emoji: "🍊", hint: "酸甜清新的柑橘皮香" },
+      { id: "tea", name: "茶葉", emoji: "🍵", hint: "淡雅回甘的茶香" }
     ];
 
     const BENTO_DISHES = [
-      { name: "滷排骨", emoji: "🍖", taste: "鹹香入味" },
-      { name: "滷蛋", emoji: "🥚", taste: "溫潤香醇" },
-      { name: "高麗菜", emoji: "🥬", taste: "清脆鮮甜" },
-      { name: "地瓜飯", emoji: "🍠", taste: "鬆軟香甜" }
+      { id: "pork", name: "滷排骨", emoji: "🍖", taste: "鹹香入味、有嚼勁" },
+      { id: "egg", name: "滷蛋", emoji: "🥚", taste: "溫潤香醇、蛋白Q彈" },
+      { id: "cabbage", name: "高麗菜", emoji: "🥬", taste: "清脆鮮甜" },
+      { id: "sweet_potato", name: "地瓜", emoji: "🍠", taste: "鬆軟香甜" }
     ];
 
     const DIRECTIONS = [
@@ -791,7 +793,7 @@
         return {
           stationNum: 2,
           stationName: "第二站：水果便當",
-          stationDesc: "挑選水果顏色、聞氣味與依味道回想便當菜色",
+          stationDesc: "挑選水果顏色、聞氣味與品嚐辨識食物味道",
           senses: ["👁️ 視覺", "👃 嗅覺", "👅 味覺", "🧠 記憶回想"],
           stationStep: idx - 2,
           stationTotal: 3
@@ -925,23 +927,25 @@
       state.targetSceneryStation =
         state.sceneryStations[Math.floor(Math.random() * state.sceneryStations.length)];
 
-      // 步驟 2：汽笛辨識
+      // 步驟 2：汽笛辨識（原始設定）
       state.whistleOptionIds = shuffle(SOUND_LIBRARY.map((s) => s.id));
       state.whistleAnswerId = "whistle";
       state.playedSoundIds.clear();
+      state.showSoundHint = false;
 
       // 步驟 3：水果顏色
       state.targetColor = FRUITS[Math.floor(Math.random() * FRUITS.length)];
       state.fruitChoices = shuffle(FRUITS);
 
-      // 步驟 4：嗅覺體驗（氣味 1～4）
-      state.scentPickedId = null;
+      // 步驟 4：嗅覺辨識（隨機指定一個氣味，氣味 1～4 隨機排列）
+      state.scentItems = shuffle(SCENT_POOL);
+      state.scentTarget = SCENT_POOL[Math.floor(Math.random() * SCENT_POOL.length)];
       state.scentStaffOpen = false;
 
-      // 步驟 5：便當品嚐與依味道回想菜色
-      state.bentoItems = shuffle(BENTO_DISHES).slice(0, 3);
-      state.bentoPhase = "memorize";
-      state.bentoTarget = state.bentoItems[Math.floor(Math.random() * state.bentoItems.length)];
+      // 步驟 5：味覺辨識（隨機指定一個食物，食物 1～4 隨機排列）
+      state.tasteItems = shuffle(BENTO_DISHES);
+      state.tasteTarget = BENTO_DISHES[Math.floor(Math.random() * BENTO_DISHES.length)];
+      state.tasteStaffOpen = false;
 
       // 步驟 6：行車方向
       state.directionQuestion = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
@@ -950,7 +954,7 @@
       state.touchItems = shuffle(TOUCH_ITEMS_POOL);
       state.staffOpen = false;
 
-      // 步驟 8：到站廣播收尾（聲音 1～4 選出「各位旅客，台中站快到了，請準備下車」）
+      // 步驟 8：到站廣播收尾（比照原始汽笛辨識：聲音 1～4 選出「各位旅客，台中站快到了，請準備下車」）
       state.arrivalStation = "台中站";
       state.arrivalSoundIds = shuffle(ARRIVAL_SOUND_LIBRARY.map((s) => s.id));
       state.playedArrivalIds.clear();
@@ -1206,25 +1210,31 @@
       `;
     }
 
-    // ==================== 步驟 2：辨識火車汽笛（聲音 1～4） ====================
+    // ==================== 步驟 2：辨識火車汽笛（按鈕固定顯示 聲音 1~4，內容隨機） ====================
     function renderStep2Whistle(meta) {
-      const done = state.completedSteps.has(2);
+      const done2 = state.completedSteps.has(2);
       const soundButtons = state.whistleOptionIds
         .map((id, idx) => {
+          const displayLabel = `聲音 ${idx + 1}`;
           const heard = state.playedSoundIds.has(id);
-          const isCorrect = done && id === state.whistleAnswerId;
           return `
-            <div style="display:flex; flex-direction:column; gap:8px;">
-              <button class="choice-btn sound-btn ${isCorrect ? "correct" : ""}" id="soundBtn_${id}" onclick="playSingleSound('${id}')">
-                <span>🔊 聲音 ${idx + 1}</span>
-                <span class="sound-hint">${heard ? "再聽一次" : "點擊播放"}</span>
-              </button>
-              ${!done ? `
-                <button class="btn-secondary" style="padding:10px; font-size:18px;" onclick="checkWhistleAnswer('${id}')">
-                  這是火車汽笛
-                </button>
-              ` : ""}
-            </div>
+            <button class="choice-btn sound-btn" id="soundBtn_${id}" onclick="playSingleSound('${id}')">
+              <span>${displayLabel}</span>
+              <span class="sound-hint">${heard ? "再聽一次" : "點擊播放"}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      const answerButtons = state.whistleOptionIds
+        .map((id, idx) => {
+          const displayLabel = `聲音 ${idx + 1}`;
+          const isCorrect = done2 && id === state.whistleAnswerId;
+          return `
+            <button class="choice-btn ${isCorrect ? "correct" : ""}" onclick="checkWhistleAnswer('${id}')">
+              <span>${displayLabel}</span>
+              <span class="sound-hint">${isCorrect ? "✓ 火車汽笛" : "選擇這一個"}</span>
+            </button>
           `;
         })
         .join("");
@@ -1242,17 +1252,23 @@
 
         <section class="activity-card">
           <h3 class="activity-title">辨識火車汽笛</h3>
-          <p class="activity-sub">先點擊「聲音 1～4」聽聽看，再選出火車汽笛聲：</p>
+          <p class="activity-sub">先點擊下方「聲音 1～4」聽聽看，再選出哪一個是火車汽笛聲：</p>
           <div class="inner-panel">
+            <div class="inner-caption">步驟一：點擊播放聽聽看</div>
             <div class="grid-2">${soundButtons}</div>
           </div>
 
-          <div class="feedback-box ${done ? "show success" : ""}" id="step2Feedback">
-            ${done ? `答對了！這就是經典的火車汽笛聲！` : ""}
+          <div class="inner-panel">
+            <div class="inner-caption">步驟二：請問哪一個是「火車汽笛聲」？</div>
+            <div class="grid-2">${answerButtons}</div>
+          </div>
+
+          <div class="feedback-box ${done2 ? "show success" : ""}" id="step2Feedback">
+            ${done2 ? `答對了！這就是經典的火車汽笛聲！` : ""}
           </div>
 
           <div class="action-row">
-            ${done ? `<button class="btn-primary" onclick="goNextStep()">前往第二站：水果便當 →</button>` : ""}
+            ${done2 ? `<button class="btn-primary" onclick="goNextStep()">前往第二站：水果便當 →</button>` : ""}
           </div>
         </section>
       `;
@@ -1303,63 +1319,64 @@
       `;
     }
 
-    // ==================== 步驟 4：嗅覺任務（氣味 1～4 ＋ 工作人員說明） ====================
+    // ==================== 步驟 4：嗅覺辨識（隨機指定氣味，氣味 1～4 找出正確答案） ====================
     function renderStep4Smell(meta) {
       const done = state.completedSteps.has(4);
 
-      const scentButtons = SCENT_ITEMS.map((item) => {
-        const isSelected = state.scentPickedId === item.id;
+      const scentButtons = state.scentItems.map((item, idx) => {
+        const displayLabel = `氣味 ${idx + 1}`;
+        const isCorrect = done && item.id === state.scentTarget.id;
         return `
-          <button class="choice-btn ${isSelected ? "correct" : ""}" onclick="pickScent('${item.id}')">
-            <span>👃 ${item.label}</span>
-            <span style="font-size:17px; color:${isSelected ? "var(--success-text)" : "var(--brown-mid)"};">
-              ${isSelected ? "✓ 已選擇" : "聞聞看後點選"}
+          <button class="choice-btn ${isCorrect ? "correct" : ""}" onclick="checkScentAnswer('${item.id}')">
+            <span>👃 ${displayLabel}</span>
+            <span style="font-size:17px; color:${isCorrect ? "var(--success-text)" : "var(--brown-mid)"};">
+              ${isCorrect ? `✓ ${state.scentTarget.name}` : "聞完後點選"}
             </span>
           </button>
         `;
       }).join("");
 
+      const staffListHtml = state.scentItems.map((item, idx) => {
+        const isAns = item.id === state.scentTarget.id;
+        return `<li><strong>氣味 ${idx + 1}：</strong>${item.emoji} ${item.name}（${item.hint}）${isAns ? " <strong style='color:var(--success-text);'>← 本題正解</strong>" : ""}</li>`;
+      }).join("");
+
       return `
         ${renderStationHeader(meta)}
         <section class="mission-card">
-          <div class="mission-icon">👃</div>
-          <p class="mission-lead">閉上眼睛聞一聞，每一種氣味都有不同的感覺。</p>
+          <div class="mission-icon">${state.scentTarget.emoji}</div>
+          <p class="mission-lead">聞一聞工作人員準備的氣味 1～4，用鼻子找出指定的味道！</p>
           <div class="mission-box">
             <div class="mission-label">第二站 · 第 2 題</div>
-            <p class="mission-goal">請聞一聞氣味 1～4，選出您最喜歡或聞到的那一種！</p>
+            <p class="mission-goal">請找出哪一個是「${state.scentTarget.name}」的味道！</p>
           </div>
         </section>
 
         <section class="activity-card">
-          <h3 class="activity-title">聞氣味體驗</h3>
-          <p class="activity-sub">由工作人員協助提供實物聞香，請長輩選出最有印象的一種氣味：</p>
+          <h3 class="activity-title">辨識氣味</h3>
+          <p class="activity-sub">請依序聞一聞氣味 1～4，選出「<strong>${state.scentTarget.name}</strong>」的氣味：</p>
           <div class="inner-panel">
             <div class="grid-2">${scentButtons}</div>
           </div>
 
           <div class="feedback-box ${done ? "show success" : ""}" id="step4Feedback">
-            ${done ? `太棒了！您選擇了「${SCENT_ITEMS.find(s => s.id === state.scentPickedId)?.label}」，可以分享一下它讓您想到什麼喔！` : ""}
+            ${done ? `答對了！就是「${state.scentTarget.name}」的味道（${state.scentTarget.hint}）！` : ""}
           </div>
 
           <div class="action-row">
-            ${done ? `<button class="btn-primary" onclick="goNextStep()">前往第 3 題：便當菜色記憶 →</button>` : ""}
+            ${done ? `<button class="btn-primary" onclick="goNextStep()">前往第 3 題：品嚐辨識食物 →</button>` : ""}
           </div>
 
           <div class="staff-box">
             <button class="staff-toggle" onclick="toggleScentStaff()">
-              <span>📋 工作人員操作說明</span>
+              <span>📋 工作人員操作說明（含本題答案對照）</span>
               <span>${state.scentStaffOpen ? "▲ 收起" : "▼ 展開"}</span>
             </button>
             ${state.scentStaffOpen ? `
               <div class="staff-content">
-                <p><strong>建議準備的實物氣味（可依現場材料調整）：</strong></p>
-                <ul>
-                  <li><strong>氣味 1：</strong>柑橘皮／柳丁（酸甜清香）</li>
-                  <li><strong>氣味 2：</strong>茶葉（淡雅茶香）</li>
-                  <li><strong>氣味 3：</strong>咖啡粉或八角／滷包（濃郁古早味）</li>
-                  <li><strong>氣味 4：</strong>芭樂或薄荷葉（清爽果香／草本香）</li>
-                </ul>
-                <p><strong>引導方式：</strong>依序將 4 種實物拿到長輩鼻前（保持約 5～10 公分距離），請長輩慢慢深呼吸感受，最後問長輩「最喜歡哪一個味道？」或「哪一個最熟悉？」再協助點擊對應的編號。</p>
+                <p><strong>本回合實物擺放對照（請勿讓長輩看到答案）：</strong></p>
+                <ul>${staffListHtml}</ul>
+                <p><strong>引導方式：</strong>依序將編號 1～4 的實物拿到長輩鼻前（保持約 5～10 公分距離），請長輩聞聞看哪一個是「<strong>${state.scentTarget.name}</strong>」的味道，選出後由工作人員協助點擊對應的編號。</p>
               </div>
             ` : ""}
           </div>
@@ -1367,72 +1384,66 @@
       `;
     }
 
-    // ==================== 步驟 5：味覺記憶（看口味特色回想菜色） ====================
+    // ==================== 步驟 5：味覺辨識（隨機指定食物，食物 1～4 找出正確答案） ====================
     function renderStep5TasteAndMemory(meta) {
       const done = state.completedSteps.has(5);
 
-      if (state.bentoPhase === "memorize") {
-        const list = state.bentoItems.map((dish) => `
-          <div class="memory-item">
-            <span>${dish.emoji} ${dish.name}</span>
-            <span class="memory-detail">${dish.taste}</span>
-          </div>
-        `).join("");
-
+      const foodButtons = state.tasteItems.map((item, idx) => {
+        const displayLabel = `食物 ${idx + 1}`;
+        const isCorrect = done && item.id === state.tasteTarget.id;
         return `
-          ${renderStationHeader(meta)}
-          <section class="mission-card">
-            <div class="mission-icon">🍱</div>
-            <p class="mission-lead">打開熱騰騰的懷舊鐵路便當，先看看裡面有哪些菜色與味道吧！</p>
-            <div class="mission-box">
-              <div class="mission-label">第二站 · 第 3 題</div>
-              <p class="mission-goal">請記住每一道菜色的「口味特色」！</p>
-            </div>
-          </section>
-
-          <section class="activity-card">
-            <h3 class="activity-title">記住懷舊便當菜色</h3>
-            <p class="activity-sub">看看這三道菜各自吃起來是什麼味道：</p>
-            <div class="inner-panel">
-              <div class="stack-list">${list}</div>
-            </div>
-            <button class="btn-primary" onclick="switchBentoToRecall()">我記住了！開始回想 →</button>
-          </section>
+          <button class="choice-btn ${isCorrect ? "correct" : ""}" onclick="checkTasteAnswer('${item.id}')">
+            <span>🍽️ ${displayLabel}</span>
+            <span style="font-size:17px; color:${isCorrect ? "var(--success-text)" : "var(--brown-mid)"};">
+              ${isCorrect ? `✓ ${state.tasteTarget.name}` : "品嚐後點選"}
+            </span>
+          </button>
         `;
-      }
+      }).join("");
 
-      const options = shuffle(state.bentoItems).map((dish) => `
-        <button class="choice-btn" onclick="checkBentoMemory('${dish.name}')">
-          <span>${dish.emoji} ${dish.name}</span>
-          <span style="font-size:17px; color:var(--brown-mid);">選擇這道</span>
-        </button>
-      `).join("");
+      const staffListHtml = state.tasteItems.map((item, idx) => {
+        const isAns = item.id === state.tasteTarget.id;
+        return `<li><strong>食物 ${idx + 1}：</strong>${item.emoji} ${item.name}（${item.taste}）${isAns ? " <strong style='color:var(--success-text);'>← 本題正解</strong>" : ""}</li>`;
+      }).join("");
 
       return `
         ${renderStationHeader(meta)}
         <section class="mission-card">
-          <div class="mission-icon">😋</div>
-          <p class="mission-lead">回想一下剛剛的便當菜色，根據味道猜猜是哪一道菜！</p>
+          <div class="mission-icon">${state.tasteTarget.emoji}</div>
+          <p class="mission-lead">品嚐工作人員準備的食物 1～4，用舌頭與味覺找出指定的食物！</p>
           <div class="mission-box">
             <div class="mission-label">第二站 · 第 3 題</div>
-            <p class="mission-goal">請問哪一道菜吃起來是「${state.bentoTarget.taste}」的呢？</p>
+            <p class="mission-goal">請找出哪一個是「${state.tasteTarget.name}」！</p>
           </div>
         </section>
 
         <section class="activity-card">
-          <h3 class="activity-title">依味道回想菜色</h3>
-          <p class="activity-sub">請選出「<strong>${state.bentoTarget.taste}</strong>」的便當菜色：</p>
-          <div class="stack-list">${options}</div>
+          <h3 class="activity-title">辨識味覺</h3>
+          <p class="activity-sub">請依序品嚐食物 1～4，選出「<strong>${state.tasteTarget.name}</strong>」是哪一個：</p>
+          <div class="inner-panel">
+            <div class="grid-2">${foodButtons}</div>
+          </div>
 
           <div class="feedback-box ${done ? "show success" : ""}" id="step5Feedback">
-            ${done ? `答對了！「${state.bentoTarget.name}」就是${state.bentoTarget.taste}的那一道菜！` : ""}
+            ${done ? `答對了！這就是「${state.tasteTarget.name}」（${state.tasteTarget.taste}）！` : ""}
           </div>
 
           <div class="action-row">
-            ${done
-              ? `<button class="btn-primary" onclick="goNextStep()">前往第三站：火車路線 →</button>`
-              : `<button class="btn-secondary" onclick="backToMemorizeBento()">👀 再看一次便當菜色</button>`
-            }
+            ${done ? `<button class="btn-primary" onclick="goNextStep()">前往第三站：火車路線 →</button>` : ""}
+          </div>
+
+          <div class="staff-box">
+            <button class="staff-toggle" onclick="toggleTasteStaff()">
+              <span>📋 工作人員操作說明（含本題答案對照）</span>
+              <span>${state.tasteStaffOpen ? "▲ 收起" : "▼ 展開"}</span>
+            </button>
+            ${state.tasteStaffOpen ? `
+              <div class="staff-content">
+                <p><strong>本回合實物擺放對照（請勿讓長輩看到答案）：</strong></p>
+                <ul>${staffListHtml}</ul>
+                <p><strong>引導方式：</strong>可將食物切成小塊方便長輩安全吞嚥，依序提供編號 1～4 的食物讓長輩品嚐（可視情況搭配溫開水漱口），最後問長輩「哪一個是<strong>${state.tasteTarget.name}</strong>？」再協助點擊對應編號。</p>
+              </div>
+            ` : ""}
           </div>
         </section>
       `;
@@ -1485,11 +1496,12 @@
     function renderStep7TouchCylinder(meta) {
       const done = state.completedSteps.has(7);
 
-      const items = state.touchItems.map((it) => {
+      const items = state.touchItems.map((it, idx) => {
+        const displayLabel = `物品 ${idx + 1}`;
         const isCorrect = done && it.isCylinder;
         return `
           <button class="choice-btn ${isCorrect ? "correct" : ""}" onclick="checkTouchItem('${it.id}')">
-            <span>✋ ${it.label}</span>
+            <span>✋ ${displayLabel}</span>
             <span style="font-size:17px; color:${isCorrect ? "var(--success-text)" : "var(--brown-mid)"};">
               ${isCorrect ? "✓ 圓柱體" : "點選這一個"}
             </span>
@@ -1543,53 +1555,65 @@
       `;
     }
 
-    // ==================== 步驟 8：聽覺收尾（聲音 1～4 找出下車廣播） ====================
+    // ==================== 步驟 8：辨識下車廣播（按鈕固定顯示 聲音 1~4，內容隨機） ====================
     function renderStep8ArrivalBroadcast(meta) {
-      const done = state.completedSteps.has(8);
-
-      const soundButtons = state.arrivalSoundIds.map((id, idx) => {
-        const label = `聲音 ${idx + 1}`;
-        const heard = state.playedArrivalIds.has(id);
-        const isCorrect = done && id === state.arrivalAnswerId;
-        return `
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <button class="choice-btn sound-btn ${isCorrect ? "correct" : ""}" id="arrivalBtn_${id}" onclick="playArrivalOption('${id}')">
-              <span>🔊 ${label}</span>
+      const done8 = state.completedSteps.has(8);
+      const soundButtons = state.arrivalSoundIds
+        .map((id, idx) => {
+          const displayLabel = `聲音 ${idx + 1}`;
+          const heard = state.playedArrivalIds.has(id);
+          return `
+            <button class="choice-btn sound-btn" id="arrivalBtn_${id}" onclick="playArrivalOption('${id}')">
+              <span>${displayLabel}</span>
               <span class="sound-hint">${heard ? "再聽一次" : "點擊播放"}</span>
             </button>
-            ${!done ? `
-              <button class="btn-secondary" style="padding:10px; font-size:18px;" onclick="checkArrivalAnswer('${id}')">
-                這是下車廣播
-              </button>
-            ` : ""}
-          </div>
-        `;
-      }).join("");
+          `;
+        })
+        .join("");
+
+      const answerButtons = state.arrivalSoundIds
+        .map((id, idx) => {
+          const displayLabel = `聲音 ${idx + 1}`;
+          const isCorrect = done8 && id === state.arrivalAnswerId;
+          return `
+            <button class="choice-btn ${isCorrect ? "correct" : ""}" onclick="checkArrivalAnswer('${id}')">
+              <span>${displayLabel}</span>
+              <span class="sound-hint">${isCorrect ? "✓ 下車廣播" : "選擇這一個"}</span>
+            </button>
+          `;
+        })
+        .join("");
 
       return `
         ${renderStationHeader(meta)}
         <section class="mission-card">
           <div class="mission-icon">📢</div>
-          <p class="mission-lead">列車快要抵達目的地了，請仔細聽聽哪一個聲音是到站廣播！</p>
+          <p class="mission-lead">列車快要抵達目的地囉！仔細聽一聽哪一個聲音是到站下車廣播。</p>
           <div class="mission-box">
             <div class="mission-label">第三站 · 第 3 題</div>
-            <p class="mission-goal">請找出「各位旅客，台中站快到了，請準備下車」的廣播！</p>
+            <p class="mission-goal">請找出哪一個是「各位旅客，台中站快到了，請準備下車」！</p>
           </div>
         </section>
 
         <section class="activity-card">
           <h3 class="activity-title">辨識下車廣播</h3>
-          <p class="activity-sub">先點擊「聲音 1～4」聽一聽，再選出正確的下車廣播：</p>
+          <p class="activity-sub">先點擊下方「聲音 1～4」聽聽看，再選出哪一個是下車廣播：</p>
           <div class="inner-panel">
+            <div class="inner-caption">步驟一：點擊播放聽聽看</div>
             <div class="grid-2">${soundButtons}</div>
           </div>
 
-          <div class="feedback-box ${done ? "show success" : ""}" id="step8Feedback">
-            ${done ? `答對了！就是「各位旅客，台中站快到了，請準備下車」！旅程順利完成！` : ""}
+          <div class="inner-panel">
+            <div class="inner-caption">步驟二：請問哪一個是「下車廣播」？</div>
+            <div class="grid-2">${answerButtons}</div>
+          </div>
+
+          <div class="feedback-box ${done8 ? "show success" : ""}" id="step8Feedback">
+            ${done8 ? `答對了！就是「各位旅客，台中站快到了，請準備下車」！旅程順利完成！` : ""}
           </div>
 
           <div class="action-row">
-            ${done ? `<button class="btn-primary" onclick="finishJourney()">🏁 完成旅程，領取紀念車票 →</button>` : ""}
+            ${done8 ? `<button class="btn-primary" onclick="finishJourney()">🏁 完成旅程，領取紀念車票 →</button>` : ""}
           </div>
         </section>
       `;
@@ -1626,6 +1650,16 @@
     }
 
     function goNextStep() {
+      if (!state.completedSteps.has(state.stepIndex)) {
+        const fb = document.getElementById(`step${state.stepIndex}Feedback`);
+        if (fb) {
+          fb.className = "feedback-box show info";
+          fb.textContent = "請先完成這一題的作答，再前往下一階段喔！";
+        } else {
+          alert("請先完成這一題的作答，再前往下一階段喔！");
+        }
+        return;
+      }
       if (state.stepIndex < STEP_COUNT - 1) {
         state.stepIndex++;
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1634,6 +1668,14 @@
     }
 
     function finishJourney() {
+      if (!state.completedSteps.has(8)) {
+        const fb = document.getElementById("step8Feedback");
+        if (fb) {
+          fb.className = "feedback-box show info";
+          fb.textContent = "請先完成這一題的作答，再領取紀念車票喔！";
+        }
+        return;
+      }
       state.screen = "summary";
       window.scrollTo({ top: 0, behavior: "smooth" });
       render();
@@ -1656,7 +1698,6 @@
     function pickStationOrder(name) {
       if (state.completedSteps.has(0)) return;
       state.pickedOrder.push(name);
-      const fb = document.getElementById("step0Feedback");
 
       if (state.pickedOrder.length === state.route3.length) {
         const isCorrect = state.route3.every((st, i) => st.name === state.pickedOrder[i]);
@@ -1695,7 +1736,7 @@
       }
     }
 
-    // 步驟 2：汽笛辨識
+    // 步驟 2：汽笛辨識（原始邏輯）
     function playSingleSound(id) {
       state.playedSoundIds.add(id);
       const btn = document.getElementById(`soundBtn_${id}`);
@@ -1713,7 +1754,7 @@
       } else {
         const info = SOUND_LIBRARY.find((s) => s.id === id);
         fb.className = "feedback-box show info";
-        fb.textContent = `這個是「${info ? info.label : "其他聲音"}」，不是火車汽笛喔！再聽聽看其他聲音吧！`;
+        fb.textContent = `這個是「${info ? info.hintText : "其他聲音"}」，不是火車汽笛喔！再聽聽看其他聲音吧！`;
       }
     }
 
@@ -1730,35 +1771,38 @@
       }
     }
 
-    // 步驟 4：選擇氣味 & 工作人員說明
-    function pickScent(id) {
-      state.scentPickedId = id;
-      markStepDone();
-      render();
+    // 步驟 4：檢查氣味答案 & 工作人員說明
+    function checkScentAnswer(id) {
+      const fb = document.getElementById("step4Feedback");
+      if (id === state.scentTarget.id) {
+        markStepDone();
+        render();
+      } else {
+        const picked = SCENT_POOL.find((s) => s.id === id);
+        fb.className = "feedback-box show info";
+        fb.textContent = `這個不是「${state.scentTarget.name}」的味道喔（聞起來比較像${picked ? picked.hint : "其他氣味"}），再聞聞看其他編號吧！`;
+      }
     }
     function toggleScentStaff() {
       state.scentStaffOpen = !state.scentStaffOpen;
       render();
     }
 
-    // 步驟 5：便當菜色記憶
-    function switchBentoToRecall() {
-      state.bentoPhase = "recall";
-      render();
-    }
-    function backToMemorizeBento() {
-      state.bentoPhase = "memorize";
-      render();
-    }
-    function checkBentoMemory(pickedName) {
+    // 步驟 5：檢查味覺答案 & 工作人員說明
+    function checkTasteAnswer(id) {
       const fb = document.getElementById("step5Feedback");
-      if (pickedName === state.bentoTarget.name) {
+      if (id === state.tasteTarget.id) {
         markStepDone();
         render();
       } else {
+        const picked = BENTO_DISHES.find((d) => d.id === id);
         fb.className = "feedback-box show info";
-        fb.textContent = `再想一下喔～「${pickedName}」不是${state.bentoTarget.taste}的，可以點「再看一次便當菜色」或再試一次！`;
+        fb.textContent = `這個不是「${state.tasteTarget.name}」喔（吃起來比較像${picked ? picked.taste : "其他食物"}），再品嚐看看其他編號吧！`;
       }
+    }
+    function toggleTasteStaff() {
+      state.tasteStaffOpen = !state.tasteStaffOpen;
+      render();
     }
 
     // 步驟 6：行車方向
@@ -1790,7 +1834,7 @@
       render();
     }
 
-    // 步驟 8：播放聲音 1～4 & 辨識下車廣播
+    // 步驟 8：辨識下車廣播（比照原始汽笛辨識邏輯）
     function playArrivalOption(id) {
       state.playedArrivalIds.add(id);
       const btn = document.getElementById(`arrivalBtn_${id}`);
@@ -1832,7 +1876,7 @@
       } else {
         const info = ARRIVAL_SOUND_LIBRARY.find((s) => s.id === id);
         fb.className = "feedback-box show info";
-        fb.textContent = `這個是「${info ? info.label : "其他聲音"}」，不是下車廣播喔！再聽聽看其他聲音吧！`;
+        fb.textContent = `這個是「${info ? info.hintText : "其他聲音"}」，不是下車廣播喔！再聽聽看其他聲音吧！`;
       }
     }
 
